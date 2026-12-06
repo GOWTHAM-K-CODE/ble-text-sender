@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BLE Text Sender</title>
+<style>
+body{margin:0;padding:18px;background:#101827;color:#eef2ff;font:16px Arial;min-height:100vh;display:flex;align-items:center;justify-content:center}main{width:min(100%,480px);background:#1b2638;border:1px solid #334155;border-radius:18px;padding:22px}h1{font-size:24px}p{color:#cbd5e1;line-height:1.4}.status{background:#263449;padding:11px;border-radius:10px;margin:15px 0}textarea{width:100%;min-height:145px;box-sizing:border-box;padding:12px;background:#0f172a;color:white;border:1px solid #475569;border-radius:10px;font-size:16px}.buttons{display:flex;gap:10px;margin-top:12px}button{padding:12px 15px;border:0;border-radius:10px;font-weight:bold;font-size:15px}#connect{background:#38bdf8}#send{background:#34d399}#clear{background:#cbd5e1}button:disabled{opacity:.45}.note{font-size:12px;color:#94a3b8}
+</style></head><body><main><h1>BLE Text Sender</h1><p>Connect your phone to the ESP32-C3 Mini over Bluetooth LE.</p><div class="status" id="status">Status: Not connected</div><button id="connect">Connect to ESP32</button><p><label for="message">Text to send</label></p><textarea id="message" placeholder="Type text here..."></textarea><div class="buttons"><button id="send" disabled>Send text</button><button id="clear">Clear</button></div><p class="note">Android Chrome + HTTPS required. This sends text to the ESP32; it does not yet emulate a USB keyboard.</p></main>
+<script>
+const SERVICE_UUID="12345678-1234-1234-1234-1234567890ab";
+const CHARACTERISTIC_UUID="abcd1234-5678-1234-1234-1234567890ab";
+let device=null,characteristic=null;
+const statusEl=document.getElementById("status"),sendBtn=document.getElementById("send");
+function status(s){statusEl.textContent="Status: "+s;}
+document.getElementById("connect").onclick=async()=>{if(!navigator.bluetooth){status("Web Bluetooth unavailable. Use Android Chrome on an HTTPS page.");return;}try{status("Searching...");device=await navigator.bluetooth.requestDevice({filters:[{services:[SERVICE_UUID]}]});device.addEventListener("gattserverdisconnected",()=>{characteristic=null;sendBtn.disabled=true;status("Disconnected");});const server=await device.gatt.connect();const service=await server.getPrimaryService(SERVICE_UUID);characteristic=await service.getCharacteristic(CHARACTERISTIC_UUID);sendBtn.disabled=false;status("Connected to "+device.name);}catch(e){status(e.message||"Connection failed");}};
+sendBtn.onclick=async()=>{if(!characteristic){status("Connect first");return;}const text=document.getElementById("message").value;if(!text){status("Enter text first");return;}try{const bytes=new TextEncoder().encode(text);if(characteristic.writeValueWithoutResponse)await characteristic.writeValueWithoutResponse(bytes);else await characteristic.writeValue(bytes);status("Sent "+bytes.length+" bytes");}catch(e){status("Send failed: "+e.message);}};
+document.getElementById("clear").onclick=()=>document.getElementById("message").value="";
+</script></body></html>
